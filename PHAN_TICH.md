@@ -2,31 +2,98 @@
 
 ## 1. Input / Output
 
-| Hàm | Đầu vào (kiểu dữ liệu) | Trả về khi hợp lệ | Trả về trong các bẫy |
-|---|---|---|---|
-| `rotate_v1(drivers, k)` | `drivers` (`list` các mã/tên tài xế), `k` (`int` số lượt xoay). | `list` **mới** đã xoay sang trái `k` bước; `drivers` gốc giữ nguyên. | - **Bẫy 1 (`k == 0` hoặc `k == n`):** trả về bản sao giống hệt `drivers`.<br>- **Bẫy 2 (`k > n`):** xoay `k % n` bước (ví dụ `n = 5, k = 7` giống `k = 2`).<br>- **Bẫy 3 (`k < 0`):** xoay sang phải `|k|` bước nhờ quy tắc `k % n` của Python (ví dụ `-1 % 5 == 4`).<br>- **Bẫy 4 (`drivers == []` hoặc `len == 1`):** trả về `[]` hoặc bản sao 1 phần tử; không sửa `drivers` gốc. |
-| `rotate_v2(drivers, k)` | `drivers` (`list`), `k` (`int`). | `list` **mới** giống hệt kết quả `rotate_v1(drivers, k)`. | Xử lý đồng nhất toàn bộ 5 bẫy như `rotate_v1`, đồng thời đáp ứng **Bẫy 5** (`n = 100.000, k = 99.999`) trong dưới `0,01s`. |
-| `next_round_message(drivers, k)` | `drivers` (`list`), `k` (`int`). | Chuỗi `"Sau <k> lượt, tài xế ưu tiên: <người_1>, tiếp theo: <người_2>, <người_3>"`. | - **Hàng rỗng (`[]`):** `"Chưa có tài xế nào trong hàng."`<br>- **Hàng 1 người (`["An"]`):** `"Sau <k> lượt, tài xế ưu tiên: An, tiếp theo: "` (phần tiếp theo để trống).<br>- **Hàng 2 người:** phần tiếp theo chỉ liệt kê 1 người kế tiếp. |
+Ba hàm nhận `drivers` là một danh sách tài xế và `k` là số lượt xoay nguyên.
+Xoay trái `k` lượt nghĩa là phần tử đầu được đưa xuống cuối sau mỗi lượt; `k`
+âm tương đương xoay phải. Mọi hàm đều giữ nguyên danh sách đầu vào và các hàm
+xoay trả về một `list` mới.
 
-## 2. Giải pháp 1
+| Hàm | Kết quả | Các trường hợp đặc biệt |
+|---|---|---|
+| `rotate_v1(drivers, k)` | Danh sách sau khi xoay | Rỗng trả `[]`; `k=0` hoặc `k` là bội của `n` giữ nguyên thứ tự; `k<0` xoay phải |
+| `rotate_v2(drivers, k)` | Cùng kết quả với v1 | Dùng modulo nên `k>n` và `k<0` đều được xử lý theo chu kỳ |
+| `next_round_message(drivers, k)` | Chuỗi gồm tài xế đầu và tối đa hai tài xế tiếp theo | Hàng rỗng trả thông báo riêng; hàng một người để trống phần “tiếp theo” |
 
-**Ý tưởng:**
-Tạo một bản sao độc lập của `drivers` để bảo vệ danh sách gốc, sau đó rút gọn số bước xoay thực tế bằng `steps = k % n` (giúp xử lý cả trường hợp `k >= n` và `k < 0`). Lặp `steps` lần thao tác lấy người đứng đầu ra bằng `pop(0)` và đưa xuống cuối bằng `append()`.
+Ví dụ với `[An, Bình, Chi, Dũng, Em]`, `k=2` cho
+`[Chi, Dũng, Em, An, Bình]`; `k=-1` cho `[Em, An, Bình, Chi, Dũng]`.
 
-**Minh họa trên ví dụ ở mục 1:**
-Với `drivers = ["An", "Bình", "Chi", "Dũng", "Em"]` ($n = 5$) và `k = 2` (`steps = 2 % 5 = 2`):
-* Ban đầu: `["An", "Bình", "Chi", "Dũng", "Em"]`
-* Bước 1 (`pop(0)` lấy `"An"`, `append("An")`): `["Bình", "Chi", "Dũng", "Em", "An"]`
-* Bước 2 (`pop(0)` lấy `"Bình"`, `append("Bình")`): `["Chi", "Dũng", "Em", "An", "Bình"]`
+## 2. Giải pháp 1: mô phỏng hàng đợi
 
-**Mã giả:**
+Sao chép danh sách rồi lặp `k mod n` lần. Mỗi vòng thực hiện
+`pop(0)` và `append`, đúng với nghiệp vụ “tài xế đầu nhận chuyến rồi quay về
+cuối hàng”. Cách này dễ quan sát từng bước, nhưng `pop(0)` phải dịch các phần
+tử còn lại nên chậm khi hàng lớn.
+
+Mã giả:
+
 ```text
-HÀM rotate_v1(drivers, k):
-    n <- độ dài(drivers)
-    NẾU n == 0: TRẢ VỀ []
-    steps <- k mod n
-    result <- sao_chép(drivers)
-    LẶP steps LẦN:
-        first <- result.pop(0)      // dịch n - 1 tham chiếu sang trái
-        result.append(first)
-    TRẢ VỀ result
+result = copy(drivers)
+steps = k mod n
+lặp steps lần:
+    result.append(result.pop(0))
+trả result
+```
+
+Với ví dụ trên và `k=2`: `[An, Bình, Chi, Dũng, Em]` →
+`[Bình, Chi, Dũng, Em, An]` → `[Chi, Dũng, Em, An, Bình]`.
+
+## 3. Giải pháp 2: cắt và ghép lát danh sách
+
+Vị trí bắt đầu của danh sách sau khi xoay là `split = k mod n`. Tách danh sách
+tại vị trí đó rồi ghép phần sau với phần trước: `drivers[split:] +
+drivers[:split]`. Không cần mô phỏng từng lượt nên thời gian tuyến tính theo
+số tài xế; đây là giải pháp được chọn cho `next_round_message`.
+
+Mã giả:
+
+```text
+split = k mod n
+trả copy(drivers[split:]) + copy(drivers[:split])
+```
+
+Với `k=2`, hai phần là `[Chi, Dũng, Em]` và `[An, Bình]`, ghép lại đúng kết
+quả yêu cầu.
+
+## 4. Đo thời gian và số thao tác
+
+Đo bằng `timeit`, mỗi lần tạo danh sách số nguyên mới; v1 chạy một lần vì là
+giải pháp chậm hơn, v2 lấy trung bình 5 lần. Kết quả phụ thuộc máy và phiên
+bản Python, nhưng cho thấy xu hướng rõ ràng.
+
+| Kích thước n | v1 (giây) | v2 (giây) | Tham chiếu v1 | Tham chiếu v2 |
+|---:|---:|---:|---:|---:|
+| 10.000 | 0,01293 | 0,000220 | khoảng 10.000 lượt dịch | 2 lát cắt, O(n) phần tử |
+| 20.000 | 0,09316 | 0,000399 | khoảng 20.000 lượt dịch | 2 lát cắt, O(n) phần tử |
+| 40.000 | 0,27125 | 0,000987 | khoảng 40.000 lượt dịch | 2 lát cắt, O(n) phần tử |
+
+Môi trường đo: Python 3.15.2, Windows 11 (10.0.26300-SP0). Với v1, mỗi
+`pop(0)` có thể phải dời trung bình O(n) tham chiếu; với v2, mỗi phần tử được
+sao chép vào kết quả số lần hằng số.
+
+## 5. So sánh
+
+| Tiêu chí | Giải pháp 1: mô phỏng | Giải pháp 2: lát cắt |
+|---|---|---|
+| Thời gian | O(n × (k mod n)), xấu nhất O(n²) | O(n) |
+| Bộ nhớ phụ | O(n) cho bản sao | O(n) cho các lát cắt và kết quả |
+| Kết quả đo | Tăng nhanh khi n tăng | Tăng gần tuyến tính, nhỏ hơn rõ rệt |
+| Dễ đọc/bảo trì | Rất trực quan, sát nghiệp vụ | Ngắn gọn, cần hiểu quy tắc lát cắt |
+| Phù hợp bài toán | Tốt để minh họa và kiểm chứng | Phù hợp dữ liệu 100.000 tài xế |
+
+Chọn giải pháp 2 cho `next_round_message` vì đáp ứng truy vấn lớn trong thời
+gian O(n), vẫn không sửa dữ liệu gốc và xử lý được mọi dấu của `k`. Giải pháp
+1 vẫn được giữ lại để đối chiếu hai cách làm và minh họa thao tác hàng đợi.
+
+## 6. Chạy tay với 5 tài xế và k = 7
+
+Vì `7 mod 5 = 2`, cả hai giải pháp đều cho cùng trạng thái cuối.
+
+| Bước | Giải pháp 1: mô phỏng | Giải pháp 2: vị trí cắt |
+|---:|---|---|
+| 0 | `[An, Bình, Chi, Dũng, Em]` | `split = 0` |
+| 1 | `[Bình, Chi, Dũng, Em, An]` | `split = 2` |
+| 2 | `[Chi, Dũng, Em, An, Bình]` | Ghép `[Chi, Dũng, Em]` + `[An, Bình]` |
+| 3–7 | Lặp thêm 5 lượt, quay lại trạng thái bước 2 | Không cần lặp; dùng modulo |
+
+Số tham chiếu phải dịch: giải pháp 1 thực hiện 7 lần `pop(0)` và 7 lần
+`append` nếu mô phỏng trực tiếp; mã cài đặt rút còn 2 lượt nhờ modulo. Giải
+pháp 2 đọc/copy các phần tử qua hai lát cắt rồi ghép một lần.
